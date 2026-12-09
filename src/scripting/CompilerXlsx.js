@@ -22,6 +22,44 @@ module.exports = class CompilerXlsx extends CompilerBase {
     if (sheetnames) return sheetnames.split(/\s*[;,|]\s*/)
   }
 
+  // Convo level user variables: one row per variable with the columns type (convo|partial), name, variable, value.
+  // Returns a map of convo or partial convo name to [{ name, value }]
+  _readUserVariables (workbook, type) {
+    let sheetnames
+    if (this.caps[Capabilities.SCRIPTING_XLSX_SHEETNAMES_USER_VARIABLES]) {
+      sheetnames = this._filterSheetnames(workbook.SheetNames, this._splitSheetnames(this.caps[Capabilities.SCRIPTING_XLSX_SHEETNAMES_USER_VARIABLES]))
+    } else {
+      sheetnames = workbook.SheetNames.filter(s => /user.?variable/i.test(s))
+    }
+
+    const result = {}
+    sheetnames.forEach((sheetname) => {
+      const sheet = workbook.Sheets[sheetname]
+      if (!sheet) return
+      XLSX.utils.sheet_to_json(sheet, { defval: '' }).forEach((row, index) => {
+        const cols = _.mapKeys(row, (v, k) => `${k}`.trim().toLowerCase())
+        const rowLabel = `Excel sheet "${sheetname}" row ${index + 2}`
+        const rowType = `${cols.type}`.trim().toLowerCase()
+        const name = `${cols.name}`.trim()
+        const variable = `${cols.variable}`.trim()
+        if (!rowType && !name && !variable) return
+        if (rowType !== 'convo' && rowType !== 'partial') {
+          throw new Error(`${rowLabel} invalid. Column "type" has to be "convo" or "partial", found "${cols.type}"`)
+        }
+        if (!name) throw new Error(`${rowLabel} invalid. Column "name" is empty`)
+        if (!variable) throw new Error(`${rowLabel} invalid. Column "variable" is empty`)
+        if (rowType !== type) return
+
+        const rows = result[name] = result[name] || []
+        if (rows.find(r => r.name === variable)) {
+          throw new Error(`${rowLabel} invalid. Variable "${variable}" is given more than once for ${rowType} "${name}"`)
+        }
+        rows.push({ name: variable, value: `${cols.value}` })
+      })
+    })
+    return result
+  }
+
   _filterSheetnames (sheetnames, selectors) {
     const filteredSheetnames = sheetnames.filter(sheetname => !!selectors.find(selector => selector === '*' || sheetname === selector))
     debug(`_filterSheetnames(sheetnames: ${JSON.stringify(sheetnames)}, selectors: ${JSON.stringify(selectors)}, filteredSheetnames: ${JSON.stringify(filteredSheetnames)})`)
@@ -78,6 +116,13 @@ module.exports = class CompilerXlsx extends CompilerBase {
     }
 
     debug(`sheet names for ${scriptType}: ${util.inspect(sheetnames)}`)
+
+    let userVariables = {}
+    if (scriptType === Constants.SCRIPTING_TYPE_CONVO) {
+      userVariables = this._readUserVariables(workbook, 'convo')
+    } else if (scriptType === Constants.SCRIPTING_TYPE_PCONVO) {
+      userVariables = this._readUserVariables(workbook, 'partial')
+    }
 
     const scriptResults = []
 
@@ -258,6 +303,7 @@ module.exports = class CompilerXlsx extends CompilerBase {
             }
             // it is not used anymore?
             convo.header.sort = convo.header.name
+            if (userVariables[convo.header.name]) convo.header.convoUserVariables = userVariables[convo.header.name]
             scriptResults.push(convo)
           })
         }

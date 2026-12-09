@@ -133,6 +133,7 @@ module.exports = {
   SCRIPTING_XLSX_SHEETNAMES_PCONVOS: 'SCRIPTING_XLSX_SHEETNAMES_PCONVOS',
   SCRIPTING_XLSX_SHEETNAMES_UTTERANCES: 'SCRIPTING_XLSX_SHEETNAMES_UTTERANCES',
   SCRIPTING_XLSX_SHEETNAMES_SCRIPTING_MEMORY: 'SCRIPTING_XLSX_SHEETNAMES_SCRIPTING_MEMORY',
+  SCRIPTING_XLSX_SHEETNAMES_USER_VARIABLES: 'SCRIPTING_XLSX_SHEETNAMES_USER_VARIABLES',
   // hidden capability. All newly in Box created testsets will have this as true. CsvCompiler
   // - throws less error (Box reads csv files as utterances, and convo. Compiler cant throw exception if a file is correct, but box tries to load it with incorrect script type)
   // 4 or more colums are compiled just as utterances.
