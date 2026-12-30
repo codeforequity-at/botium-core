@@ -12,8 +12,24 @@ const jokes = [
   'A blonde was bragging about her knowledge of state capitals. She proudly says, Go ahead, ask me, I know all of them. A friend says, OK, what\'s the capital of Wisconsin? The blonde replies, Oh, that\'s easy: W.'
 ]
 
+const resolveCallbackUri = (callbackUri) => {
+  if (typeof callbackUri !== 'string' || callbackUri.trim() === '') {
+    throw new Error('callbackUri must be an http or https URL')
+  }
+  let parsed
+  try {
+    parsed = new URL(callbackUri)
+  } catch (err) {
+    throw new Error('callbackUri must be an http or https URL')
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('callbackUri must be an http or https URL')
+  }
+  return parsed.toString()
+}
+
 const sendAsyncText = async (req, res, text) => {
-  const callbackUri = req.body.callbackUri
+  const callbackUri = resolveCallbackUri(req.body.callbackUri)
 
   try {
     const response = await fetch(callbackUri, {
